@@ -1,0 +1,3 @@
+# Test/lint dependencies (not shipped to the router).
+-r requirements.txt
+pytest>=8.0
