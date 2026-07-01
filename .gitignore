@@ -1,0 +1,32 @@
+# ---- secrets / keys (NEVER commit) ----
+.env
+secrets/
+*.local
+*.hex
+*npub*
+*nsec*
+
+# ---- python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# ---- planning / scratch docs (per AGENTS.md — production docs only) ----
+*-plan.md
+PLAN.md
+PLAN-*.md
+TODO-*.md
+MOCK-*.md
+TEST-COVERAGE-*.md
+PR*-DECOMPOSITION-*.md
+docs/tmp/
+
+# ---- editor / os ----
+.DS_Store
+*.swp
+.idea/
+.vscode/
