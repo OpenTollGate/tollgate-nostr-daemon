@@ -1,0 +1,9 @@
+---
+# Deploy tollgate-nostrd to a Debian/Ubuntu VPS (systemd path).
+# Target group: [nostrd_debian]. DQ05 lives here.
+- name: Deploy tollgate-nostrd to Debian-family hosts
+  hosts: nostrd_debian
+  become: true
+  gather_facts: true
+  roles:
+    - role: tollgate_nostrd

@@ -1,0 +1,20 @@
+---
+# Debian/Ubuntu (DQ05 + any systemd VPS). Uses a venv to isolate the daemon.
+
+- name: Debian — install build + python packages
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-venv
+      - python3-pip
+      - git
+      - rsync
+      - build-essential
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Debian — create python venv
+  ansible.builtin.command:
+    cmd: "{{ tollgate_nostrd_python_bin }} -m venv {{ tollgate_nostrd_venv_dir }}"
+    creates: "{{ tollgate_nostrd_venv_python }}"

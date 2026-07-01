@@ -1,0 +1,21 @@
+---
+- name: Detect OpenWrt target
+  ansible.builtin.stat:
+    path: /etc/openwrt_release
+  register: _tnd_openwrt_release
+
+- name: Record platform
+  ansible.builtin.set_fact:
+    tollgate_nostrd_on_openwrt: "{{ _tnd_openwrt_release.stat.exists }}"
+    cacheable: false
+
+- name: Install OS packages + python deps (OpenWrt)
+  ansible.builtin.include_tasks: openwrt.yml
+  when: tollgate_nostrd_on_openwrt
+
+- name: Install OS packages + python deps (Debian-family)
+  ansible.builtin.include_tasks: debian.yml
+  when: not tollgate_nostrd_on_openwrt
+
+- name: Deploy user, source, .env, service unit, firewall
+  ansible.builtin.include_tasks: common.yml

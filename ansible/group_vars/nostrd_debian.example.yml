@@ -1,0 +1,23 @@
+---
+# group_vars/nostrd_debian.yml — copy to your real group_vars dir and fill via vault.
+# NEVER commit real values. This file is a template of the knobs operators set.
+#
+# Create the vault:   ansible-vault create group_vars/nostrd_debian/vault.yml
+# Edit secrets there: TOLLGATE_NSEC, TOLLGATE_ALLOWED_NPUBS, etc.
+
+# Ref whose daemon/ must contain main.py. Point at the integrated branch/tag
+# once NTD-1 lands the entrypoint.
+tollgate_nostrd_repo_version: main
+
+# Daemon identity — leave blank to auto-generate on first boot, OR supply a
+# pre-generated nsec from vault for a controlled deploy.
+tollgate_nostrd_nsec: "{{ vault_tollgate_nostrd_nsec | default('') }}"
+tollgate_nostrd_npub: "{{ vault_tollgate_nostrd_npub | default('') }}"
+
+# Controller npubs authorised to issue kind:31999 commands (from vault).
+tollgate_nostrd_allowed_npubs: "{{ vault_tollgate_nostrd_allowed_npubs | default([]) }}"
+
+# Relays reachable from BOTH the controller and the daemon host.
+tollgate_nostrd_relays:
+  - wss://relay.damus.io
+  - wss://nos.lol

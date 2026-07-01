@@ -1,0 +1,81 @@
+---
+# tollgate_nostrd — default variables.
+# Override sensitive values via ansible-vault (see group_vars/ + ansible/README.md).
+
+tollgate_nostrd_base_dir: /opt/tollgate-nostrd
+tollgate_nostrd_src_dir: "{{ tollgate_nostrd_base_dir }}/src"
+tollgate_nostrd_venv_dir: "{{ tollgate_nostrd_base_dir }}/venv"
+tollgate_nostrd_state_dir: "{{ tollgate_nostrd_base_dir }}/state"
+tollgate_nostrd_log_dir: /var/log/tollgate-nostrd
+tollgate_nostrd_env_file: "{{ tollgate_nostrd_base_dir }}/.env"
+
+# The daemon runs as this user and MUST be a member of `tollgate` so it can
+# read/write the Go service socket at /var/run/tollgate.sock (mode 0660).
+tollgate_nostrd_user: tollgate-nostr
+tollgate_nostrd_group: tollgate
+tollgate_nostrd_user_shell: /usr/sbin/nologin
+tollgate_nostrd_user_create_home: false
+
+# Source delivery. Two methods:
+#   copy → rsync the local checkout (tollgate_nostrd_local_src) to the target.
+#          Matches the tollgate-infrastructure-kit convention (synchronize).
+#          Use pre-publish, when the target cannot reach GitHub, or in CI.
+#   git  → clone tollgate_nostrd_repo_url at tollgate_nostrd_repo_version on the
+#          target. Needs a published remote whose daemon/ contains main.py.
+# Default is `copy` because the canonical remote is not published yet; flip to
+# `git` once the repo is public and NTD-1 has landed.
+tollgate_nostrd_install_method: copy
+# Local checkout root used by the `copy` method. Resolved from role_path, i.e.
+# <repo>/ansible/roles/tollgate_nostrd → <repo> (the daemon source lives under
+# daemon/ there). Override to point at a different checkout if needed.
+tollgate_nostrd_local_src: "{{ role_path | dirname | dirname | dirname }}"
+tollgate_nostrd_repo_url: https://github.com/OpenTollGate/tollgate-nostr-daemon.git
+# `tollgate_nostrd_repo_version` should point at a ref whose daemon/ contains
+# main.py (i.e. once NTD-1 lands). Defaults to main.
+tollgate_nostrd_repo_version: main
+tollgate_nostrd_repo_depth: 1
+tollgate_nostrd_force_update: false
+
+# The Go CLIServer socket. Must match SocketPath in tollgate-module-basic-go.
+tollgate_socket_path: /var/run/tollgate.sock
+tollgate_socket_mode: "0660"
+
+# --- .env contents (vault-backed where sensitive) -------------------------
+# Leave nsec empty to let the daemon auto-generate a keypair on first boot
+# (written back to .env mode 600). For a controlled deploy, supply it via vault.
+tollgate_nostrd_nsec: ""
+tollgate_nostrd_npub: ""
+# list[str] of controller npubs authorised to issue kind:31999 commands.
+tollgate_nostrd_allowed_npubs: []
+tollgate_nostrd_relays:
+  - wss://relay.damus.io
+  - wss://nos.lol
+tollgate_nostrd_socket_timeout: 60
+tollgate_nostrd_telemetry_interval: 30
+tollgate_nostrd_log_level: INFO
+
+# NTD-3 security hardening (names mirror daemon.security.SecurityConfig).
+tollgate_nostrd_max_event_age: 60
+tollgate_nostrd_replay_cache_size: 1000
+tollgate_nostrd_replay_cache_ttl: 300
+tollgate_nostrd_rate_per_pubkey_max: 1
+tollgate_nostrd_rate_per_pubkey_window: 5
+tollgate_nostrd_rate_global_max: 10
+tollgate_nostrd_rate_global_window: 60
+tollgate_nostrd_confirm_ttl: 60
+
+# Firewall: AGENTS.md requires destructive ops to be opt-in with safe defaults.
+# When false the role only VERIFIES outbound 443/80 egress is not blocked and
+# never mutates rules. Set true to let the role add allow-out rules.
+tollgate_nostrd_manage_firewall: false
+tollgate_nostrd_outbound_ports:
+  - 443
+  - 80
+
+# Python tooling.
+tollgate_nostrd_python_bin: python3
+tollgate_nostrd_pip_extra_args: ""
+# When true, fail the run if the entrypoint (daemon/main.py) is absent instead
+# of deploying-but-skipping service start. Useful in CI; off by default so the
+# role lays the groundwork before NTD-1 lands.
+tollgate_nostrd_require_entrypoint: false

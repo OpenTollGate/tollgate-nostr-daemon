@@ -1,0 +1,22 @@
+---
+# Example inventory. Copy to inventory/ and edit. Put secrets in ansible-vault.
+all:
+  children:
+    # OpenWrt routers controlled via the procd init script.
+    openwrt_routers:
+      hosts:
+        # Physical router on the LAN (Tailscale/CGNAT IP example).
+        router-lab:
+          ansible_host: 100.90.22.50
+          ansible_user: root
+          ansible_python_interpreter: /usr/bin/python3
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o ConnectTimeout=15"
+    # Debian/Ubuntu VPS targets controlled via systemd (DQ05 is the canonical host).
+    nostrd_debian:
+      hosts:
+        dq05:
+          ansible_host: 100.90.22.201
+          ansible_user: c03rad0r
+          ansible_become: true
+          ansible_python_interpreter: /usr/bin/python3
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o ConnectTimeout=15"

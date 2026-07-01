@@ -1,0 +1,28 @@
+---
+# OpenWrt: python wheels are scarce. Install the pure-python runtime deps that
+# exist as opkg feeds first, then pip for the rest. coincurve needs a native
+# libsecp256k1 + toolchain — see ansible/README.md "OpenWrt coincurve caveat".
+
+- name: OpenWrt — update package lists
+  ansible.builtin.shell: opkg update
+  changed_when: false
+
+- name: OpenWrt — install python3 + pip + feed-available wheels
+  ansible.builtin.shell: "opkg install {{ _tnd_pkgs | join(' ') }}"
+  vars:
+    _tnd_pkgs:
+      - python3
+      - python3-pip
+      - python3-websockets
+      - python3-yaml
+      - rsync
+  register: _tnd_opkg
+  changed_when: "'installed' in _tnd_opkg.stdout or 'Installing' in _tnd_opkg.stdout"
+  failed_when: _tnd_opkg.rc not in [0, 255]
+
+- name: OpenWrt — pip install remaining runtime deps (bech32, coincurve, pyyaml)
+  ansible.builtin.shell: >-
+    pip3 install --break-system-packages {{ tollgate_nostrd_pip_extra_args }}
+    bech32 coincurve pyyaml
+  register: _tnd_pip
+  changed_when: "'Successfully installed' in _tnd_pip.stdout"

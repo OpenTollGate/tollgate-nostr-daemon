@@ -25,6 +25,16 @@ TEST-COVERAGE-*.md
 PR*-DECOMPOSITION-*.md
 docs/tmp/
 
+# ---- ansible (NTD-4) ----
+ansible/vault_pass
+ansible/*.vault
+ansible/inventory.yml
+ansible/group_vars/**/*.yml
+!ansible/group_vars/*.example.yml
+!ansible/inventory.example.yml
+# Machine-specific template-render validator (absolute paths; dev-only).
+ansible/_validate.yml
+
 # ---- editor / os ----
 .DS_Store
 *.swp

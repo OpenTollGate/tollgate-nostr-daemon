@@ -1,0 +1,12 @@
+---
+# `service` module auto-detects the manager: systemctl on systemd hosts,
+# /etc/init.d/<name> on OpenWrt (rc.common/procd). One handler serves both.
+- name: restart tollgate-nostrd
+  ansible.builtin.service:
+    name: tollgate-nostrd
+    state: restarted
+
+- name: reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: not tollgate_nostrd_on_openwrt | default(false)

@@ -1,0 +1,7 @@
+---
+# Internal, non-overridable facts resolved at runtime.
+# `tollgate_nostrd_on_openwrt` is set by tasks/main.yml from /etc/openwrt_release.
+tollgate_nostrd_entrypoint_rel: daemon/main.py
+tollgate_nostrd_entrypoint_abs: "{{ tollgate_nostrd_src_dir }}/{{ tollgate_nostrd_entrypoint_rel }}"
+tollgate_nostrd_venv_python: "{{ tollgate_nostrd_venv_dir }}/bin/python"
+tollgate_nostrd_venv_pip: "{{ tollgate_nostrd_venv_dir }}/bin/pip"

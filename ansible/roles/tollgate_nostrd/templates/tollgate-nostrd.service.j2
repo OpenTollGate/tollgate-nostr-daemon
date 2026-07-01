@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Tollgate Nostr Control Daemon (tollgate-nostrd)
+Documentation=https://github.com/OpenTollGate/tollgate-nostr-daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ tollgate_nostrd_user }}
+Group={{ tollgate_nostrd_group }}
+WorkingDirectory={{ tollgate_nostrd_src_dir }}
+EnvironmentFile={{ tollgate_nostrd_env_file }}
+ExecStart={{ tollgate_nostrd_venv_python }} -m daemon.main
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:{{ tollgate_nostrd_log_dir }}/tollgate-nostrd.log
+StandardError=append:{{ tollgate_nostrd_log_dir }}/tollgate-nostrd.log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+---
+# Verify outbound 443/80 (relay wss/http) egress is permitted. Non-mutating by
+# default; only writes rules when tollgate_nostrd_manage_firewall=true.
+
+- name: Probe outbound reachability to a relay (port 443)
+  ansible.builtin.command:
+    cmd: "timeout 8 bash -lc 'cat < /dev/null > /dev/tcp/relay.damus.io/443'"
+  register: _tnd_egress_443
+  changed_when: false
+  failed_when: false
+
+- name: Report relay egress probe result
+  ansible.builtin.debug:
+    msg: "outbound 443 to relay.damus.io: {{ 'OPEN' if _tnd_egress_443.rc == 0 else 'BLOCKED/unreachable (rc=' ~ _tnd_egress_443.rc ~ ')' }}"
+
+- name: Manage firewall — allow outbound relay ports (opt-in)
+  ansible.builtin.ufw:
+    rule: allow
+    proto: tcp
+    port: "{{ item }}"
+    direction: out
+  loop: "{{ tollgate_nostrd_outbound_ports }}"
+  when:
+    - tollgate_nostrd_manage_firewall | bool
+    - ansible_os_family == "Debian"

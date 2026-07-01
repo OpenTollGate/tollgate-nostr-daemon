@@ -1,0 +1,178 @@
+---
+# Shared by both platforms: user/group, source, python deps, .env, service unit,
+# firewall verification, and (conditional) service enable+start.
+
+- name: Ensure shared socket group (tollgate) exists
+  ansible.builtin.group:
+    name: "{{ tollgate_nostrd_group }}"
+    system: true
+
+- name: Ensure daemon user exists (in socket group, no login)
+  ansible.builtin.user:
+    name: "{{ tollgate_nostrd_user }}"
+    group: "{{ tollgate_nostrd_group }}"
+    shell: "{{ tollgate_nostrd_user_shell }}"
+    create_home: "{{ tollgate_nostrd_user_create_home }}"
+    system: true
+    comment: "tollgate-nostrd remote Nostr control daemon"
+
+- name: Ensure runtime directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ tollgate_nostrd_user }}"
+    group: "{{ tollgate_nostrd_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ tollgate_nostrd_base_dir }}", mode: "0750" }
+    - { path: "{{ tollgate_nostrd_src_dir }}", mode: "0750" }
+    - { path: "{{ tollgate_nostrd_state_dir }}", mode: "0750" }
+    - { path: "{{ tollgate_nostrd_log_dir }}", mode: "0750" }
+
+- name: Stat local checkout root on the controller (copy method)
+  ansible.builtin.stat:
+    path: "{{ tollgate_nostrd_local_src }}"
+  delegate_to: localhost
+  become: false
+  register: _tnd_local_src
+  when: tollgate_nostrd_install_method == 'copy'
+
+- name: Fail if local checkout missing (copy method)
+  ansible.builtin.fail:
+    msg: >-
+      install_method=copy but the local checkout
+      '{{ tollgate_nostrd_local_src }}' does not exist on the controller.
+      Set tollgate_nostrd_local_src to the tollgate-nostr-daemon checkout root
+      (it must contain daemon/), or switch install_method to 'git'.
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - not _tnd_local_src.stat.exists
+
+- name: Deploy daemon source via rsync from the controller (copy method)
+  ansible.posix.synchronize:
+    src: "{{ tollgate_nostrd_local_src }}/"
+    dest: "{{ tollgate_nostrd_src_dir }}/"
+    delete: true
+    recursive: true
+    rsync_opts:
+      - "--exclude=.git/"
+      - "--exclude=ansible/"
+      - "--exclude=docs/"
+      - "--exclude=tests/"
+      - "--exclude=__pycache__/"
+      - "--exclude=*.pyc"
+      - "--exclude=.env"
+      - "--exclude=*.local"
+  when: tollgate_nostrd_install_method == 'copy'
+  notify: restart tollgate-nostrd
+
+- name: Hand source tree to the daemon user (copy method)
+  ansible.builtin.file:
+    path: "{{ tollgate_nostrd_src_dir }}"
+    owner: "{{ tollgate_nostrd_user }}"
+    group: "{{ tollgate_nostrd_group }}"
+    recurse: true
+  when: tollgate_nostrd_install_method == 'copy'
+
+- name: Deploy daemon source from git
+  ansible.builtin.git:
+    repo: "{{ tollgate_nostrd_repo_url }}"
+    dest: "{{ tollgate_nostrd_src_dir }}"
+    version: "{{ tollgate_nostrd_repo_version }}"
+    depth: "{{ tollgate_nostrd_repo_depth }}"
+    force: "{{ tollgate_nostrd_force_update }}"
+    accept_hostkey: true
+  become: true
+  become_user: "{{ tollgate_nostrd_user }}"
+  when: tollgate_nostrd_install_method == 'git'
+  notify: restart tollgate-nostrd
+
+- name: Check whether requirements.txt is present in the deployed source
+  ansible.builtin.stat:
+    path: "{{ tollgate_nostrd_src_dir }}/requirements.txt"
+  register: _tnd_requirements
+
+- name: Install python deps into venv (Debian)
+  ansible.builtin.pip:
+    requirements: "{{ tollgate_nostrd_src_dir }}/requirements.txt"
+    virtualenv: "{{ tollgate_nostrd_venv_dir }}"
+    extra_args: "{{ tollgate_nostrd_pip_extra_args }}"
+  when:
+    - not tollgate_nostrd_on_openwrt
+    - _tnd_requirements.stat.exists
+  notify: restart tollgate-nostrd
+
+- name: Report python deps pending (no requirements.txt)
+  ansible.builtin.debug:
+    msg: >-
+      requirements.txt absent in ref '{{ tollgate_nostrd_repo_version }}'
+      (NTD-1 pending) — skipped venv pip install. Will install on next run once
+      NTD-1 adds requirements.txt.
+  when:
+    - not tollgate_nostrd_on_openwrt
+    - not _tnd_requirements.stat.exists
+
+- name: Render .env (mode 600, owner daemon user)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ tollgate_nostrd_env_file }}"
+    owner: "{{ tollgate_nostrd_user }}"
+    group: "{{ tollgate_nostrd_group }}"
+    mode: "0600"
+    validate: "grep -qE '^(TOLLGATE_RELAYS|TOLLGATE_SOCKET_PATH|TOLLGATE_ALLOWED_NPUBS)=' %s"
+  notify: restart tollgate-nostrd
+
+- name: Install procd init script (OpenWrt)
+  ansible.builtin.template:
+    src: tollgate-nostrd.init.j2
+    dest: /etc/init.d/tollgate-nostrd
+    owner: root
+    group: root
+    mode: "0755"
+  when: tollgate_nostrd_on_openwrt
+  notify: restart tollgate-nostrd
+
+- name: Install systemd unit (Debian)
+  ansible.builtin.template:
+    src: tollgate-nostrd.service.j2
+    dest: /etc/systemd/system/tollgate-nostrd.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: not tollgate_nostrd_on_openwrt
+  notify: reload systemd
+
+- name: Ensure outbound egress for relays is not blocked
+  ansible.builtin.include_tasks: firewall.yml
+  when: not tollgate_nostrd_on_openwrt
+
+- name: Check whether the daemon entrypoint exists yet (NTD-1)
+  ansible.builtin.stat:
+    path: "{{ tollgate_nostrd_entrypoint_abs }}"
+  register: _tnd_entrypoint
+
+- name: Fail if entrypoint required but absent
+  ansible.builtin.fail:
+    msg: >-
+      daemon/main.py not present at {{ tollgate_nostrd_entrypoint_abs }}.
+      NTD-1 (core bridge) has not landed in ref '{{ tollgate_nostrd_repo_version }}'.
+      Set tollgate_nostrd_require_entrypoint=false (default) to deploy the
+      groundwork and skip service start, or point repo_version at a ref with
+      the entrypoint.
+  when: tollgate_nostrd_require_entrypoint | bool and not _tnd_entrypoint.stat.exists
+
+- name: Enable + start tollgate-nostrd
+  ansible.builtin.service:
+    name: tollgate-nostrd
+    state: started
+    enabled: true
+  when: _tnd_entrypoint.stat.exists
+
+- name: Report deploy pending NTD-1 (entrypoint absent)
+  ansible.builtin.debug:
+    msg: >-
+      Deployed groundwork (user/group, source, venv, .env, service unit) but
+      tollgate-nostrd was NOT started: daemon/main.py is absent in ref
+      '{{ tollgate_nostrd_repo_version }}' (NTD-1 pending). Once NTD-1 lands,
+      re-run this role to start the service automatically.
+  when: not _tnd_entrypoint.stat.exists

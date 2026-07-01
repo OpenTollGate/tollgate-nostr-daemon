@@ -1,0 +1,9 @@
+---
+# Deploy tollgate-nostrd to OpenWrt routers (procd init script path).
+# Target group: [openwrt_routers]
+- name: Deploy tollgate-nostrd to OpenWrt
+  hosts: openwrt_routers
+  become: true
+  gather_facts: true
+  roles:
+    - role: tollgate_nostrd
