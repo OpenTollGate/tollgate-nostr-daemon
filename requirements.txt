@@ -1,0 +1,8 @@
+# tollgate-nostrd runtime dependencies.
+# Kept minimal on purpose: the daemon targets an OpenWrt router where every
+# extra wheel is a cross-compile + flash-cost. stdlib covers the rest.
+# (AGENTS.md: "stdlib + websockets + coincurve + bech32 + pyyaml only".)
+websockets>=16.0
+coincurve>=21.0
+bech32>=1.2.0
+pyyaml>=6.0

@@ -53,7 +53,8 @@ object `{}`. For the rest:
 The interactive CLI guards these behind a `y/N` prompt. Over Nostr there is no prompt, so
 the daemon instead **refuses to execute on first request** and returns a response with
 `success: false`, `error: "confirmation-required"`, and a `data.confirm_token`. Re-send the
-same command with `"confirm": true` (and the token, when NTD-3 finalizes it) to execute.
+same command with `"confirm": true` and that exact `data.confirm_token` to execute. The token
+is single-use, bound to `(pubkey, d-tag)`, and expires after `TOLLGATE_CONFIRM_TTL` seconds.
 
 | d-tag | Why destructive |
 |-------|-----------------|
