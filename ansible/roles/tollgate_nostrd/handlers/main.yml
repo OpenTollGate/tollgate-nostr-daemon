@@ -1,10 +1,16 @@
 ---
 # `service` module auto-detects the manager: systemctl on systemd hosts,
 # /etc/init.d/<name> on OpenWrt (rc.common/procd). One handler serves both.
+# Gate on the entrypoint fact registered in tasks/common.yml so groundwork
+# deploys (entrypoint absent) never (re)start a service whose ExecStart
+# (`-m daemon.main`) cannot resolve yet — which would otherwise put the unit
+# in a Restart=on-failure loop. When NTD-1 lands and the entrypoint exists,
+# changes to .env/source re-trigger this normally.
 - name: restart tollgate-nostrd
   ansible.builtin.service:
     name: tollgate-nostrd
     state: restarted
+  when: _tnd_entrypoint.stat.exists | default(false)
 
 - name: reload systemd
   ansible.builtin.systemd:

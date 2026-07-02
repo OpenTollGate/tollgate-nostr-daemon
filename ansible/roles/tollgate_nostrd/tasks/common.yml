@@ -48,12 +48,76 @@
     - tollgate_nostrd_install_method == 'copy'
     - not _tnd_local_src.stat.exists
 
-- name: Deploy daemon source via rsync from the controller (copy method)
+- name: Build source tarball on the controller (archive backend, relay-safe)
+  ansible.builtin.command: >-
+    tar czf {{ _tnd_src_tgz }}
+    --exclude=.git --exclude=ansible --exclude=docs --exclude=tests
+    --exclude=__pycache__ --exclude='*.pyc' --exclude=.env --exclude='*.local'
+    -C {{ tollgate_nostrd_local_src }} .
+  delegate_to: localhost
+  become: false
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - tollgate_nostrd_copy_backend == 'archive'
+  changed_when: false
+  notify: restart tollgate-nostrd
+
+- name: Ship source tarball to target over a single Ansible connection (archive backend)
+  ansible.builtin.copy:
+    src: "{{ _tnd_src_tgz }}"
+    dest: "{{ _tnd_src_tgz }}"
+    owner: "{{ tollgate_nostrd_user }}"
+    group: "{{ tollgate_nostrd_group }}"
+    mode: "0640"
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - tollgate_nostrd_copy_backend == 'archive'
+  notify: restart tollgate-nostrd
+
+- name: Unpack source tree on target (archive backend)
+  ansible.builtin.unarchive:
+    src: "{{ _tnd_src_tgz }}"
+    dest: "{{ tollgate_nostrd_src_dir }}"
+    remote_src: true
+    owner: "{{ tollgate_nostrd_user }}"
+    group: "{{ tollgate_nostrd_group }}"
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - tollgate_nostrd_copy_backend == 'archive'
+  notify: restart tollgate-nostrd
+
+- name: Remove source tarball on target
+  ansible.builtin.file:
+    path: "{{ _tnd_src_tgz }}"
+    state: absent
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - tollgate_nostrd_copy_backend == 'archive'
+  changed_when: false
+
+- name: Remove source tarball on the controller
+  ansible.builtin.file:
+    path: "{{ _tnd_src_tgz }}"
+    state: absent
+  delegate_to: localhost
+  become: false
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - tollgate_nostrd_copy_backend == 'archive'
+  changed_when: false
+
+- name: Deploy daemon source via rsync from the controller (synchronize backend)
   ansible.posix.synchronize:
     src: "{{ tollgate_nostrd_local_src }}/"
     dest: "{{ tollgate_nostrd_src_dir }}/"
     delete: true
     recursive: true
+    # Reuse Ansible's persistent control-master SSH connection instead of
+    # opening a fresh handshake. Without this, synchronize (use_ssh_args
+    # defaults false) starts its own ssh that dies during kex over flaky
+    # relays (e.g. Tailscale CGNAT) even though Ansible's own connection
+    # is fine. Prefer copy_backend=archive over CGNAT targets.
+    use_ssh_args: true
     rsync_opts:
       - "--exclude=.git/"
       - "--exclude=ansible/"
@@ -63,7 +127,9 @@
       - "--exclude=*.pyc"
       - "--exclude=.env"
       - "--exclude=*.local"
-  when: tollgate_nostrd_install_method == 'copy'
+  when:
+    - tollgate_nostrd_install_method == 'copy'
+    - tollgate_nostrd_copy_backend == 'synchronize'
   notify: restart tollgate-nostrd
 
 - name: Hand source tree to the daemon user (copy method)

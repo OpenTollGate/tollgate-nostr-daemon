@@ -25,6 +25,15 @@ tollgate_nostrd_user_create_home: false
 # Default is `copy` because the canonical remote is not published yet; flip to
 # `git` once the repo is public and NTD-1 has landed.
 tollgate_nostrd_install_method: copy
+# Transfer backend for install_method=copy:
+#   archive     → tar the checkout on the controller, ship one tarball over a
+#                 single Ansible connection, unarchive on target. Relay-safe
+#                 (no rsync handshake churn) — the right default for TollGate
+#                 targets reached over Tailscale/CGNAT, where synchronize's
+#                 separate ssh channel dies during kex.
+#   synchronize → ansible.posix.synchronize (rsync over its own ssh). Faster for
+#                 large trees but unreliable over flaky relays.
+tollgate_nostrd_copy_backend: archive
 # Local checkout root used by the `copy` method. Resolved from role_path, i.e.
 # <repo>/ansible/roles/tollgate_nostrd → <repo> (the daemon source lives under
 # daemon/ there). Override to point at a different checkout if needed.

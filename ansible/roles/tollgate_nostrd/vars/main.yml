@@ -5,3 +5,6 @@ tollgate_nostrd_entrypoint_rel: daemon/main.py
 tollgate_nostrd_entrypoint_abs: "{{ tollgate_nostrd_src_dir }}/{{ tollgate_nostrd_entrypoint_rel }}"
 tollgate_nostrd_venv_python: "{{ tollgate_nostrd_venv_dir }}/bin/python"
 tollgate_nostrd_venv_pip: "{{ tollgate_nostrd_venv_dir }}/bin/pip"
+# Tarball path for the relay-safe `archive` copy backend (controller + target
+# share the same absolute path; built/deleted each run).
+_tnd_src_tgz: "/tmp/tnd-src-{{ inventory_hostname }}.tgz"
