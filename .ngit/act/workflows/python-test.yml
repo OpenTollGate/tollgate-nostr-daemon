@@ -1,0 +1,59 @@
+name: Python test
+
+# Nostr CI (ngit-ci) workflow. See .ngit/README.md for the authorization
+# policy, how to read results, and the checks deliberately not run here.
+#
+# The daemon is plain Python (stdlib + websockets/coincurve/bech32/pyyaml), so
+# CI is dependency install + the repository's pytest suite. The tests are what
+# requirements-dev.txt exists for. Every step copes with the package or the
+# tests not being present at the trigger commit — on the default branch today
+# this repository carries documentation only, and the daemon tree lives on the
+# phase branches — so the job reports what it found instead of inventing work.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      # README: "any Linux with Python 3.11+" for the daemon.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Report the interpreter
+        run: python --version
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          if [ -f requirements-dev.txt ]; then
+            echo "installing requirements-dev.txt (dev + runtime deps)"
+            python -m pip install -r requirements-dev.txt
+          elif [ -f requirements.txt ]; then
+            echo "installing requirements.txt (runtime deps)"
+            python -m pip install -r requirements.txt
+          else
+            echo "no requirements.txt / requirements-dev.txt at this commit"
+          fi
+      - name: Byte-compile the daemon package
+        run: |
+          set -euo pipefail
+          if [ -d daemon ]; then
+            python -m compileall -q daemon
+            echo "daemon/: byte-compiles cleanly"
+          else
+            echo "no daemon/ package at this commit"
+          fi
+      - name: Tests
+        run: |
+          set -euo pipefail
+          if [ -d tests ]; then
+            python -m pytest -q
+          else
+            echo "no tests/ directory at this commit"
+          fi
